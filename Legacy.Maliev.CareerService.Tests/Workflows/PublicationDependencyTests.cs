@@ -29,7 +29,7 @@ public sealed class PublicationDependencyTests
         Assert.Equal("read", Value(permissions, "actions"));
         Assert.Equal("write", Value(permissions, "id-token"));
         var inputs = (YamlMappingNode)publish.Children[new YamlScalarNode("with")];
-        Assert.Equal("173d63218d9142b34075bca87f5c6d933bcbdfb6", Value(inputs, "legacy-service-defaults-ref"));
+        Assert.Equal("abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0", Value(inputs, "legacy-service-defaults-ref"));
         Assert.Equal("fe17b8cea8ace3eef5434f8b29c9038f5c975613", Value(inputs, "compatibility-contracts-ref"));
         Assert.Equal(".", Value(inputs, "context"));
         Assert.Equal("legacy-production", Value(inputs, "environment"));

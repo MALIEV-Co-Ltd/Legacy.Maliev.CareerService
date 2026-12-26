@@ -94,8 +94,8 @@ public sealed class WorkflowContractTests
     public void BuildAndTest_RejectsCommentedDependencySha()
     {
         AssertMutationRejected(
-            "ref: 173d63218d9142b34075bca87f5c6d933bcbdfb6",
-            "ref: main # 173d63218d9142b34075bca87f5c6d933bcbdfb6");
+            "ref: abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0",
+            "ref: main # abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0");
     }
 
     /// <summary>Checks that the API references only the legacy ServiceDefaults project.</summary>
@@ -117,8 +117,8 @@ public sealed class WorkflowContractTests
         Assert.Contains("AddStandardMiddleware(", program, StringComparison.Ordinal);
         Assert.Contains("UseStandardMiddleware()", program, StringComparison.Ordinal);
         Assert.DoesNotContain("UseExceptionHandler(", program, StringComparison.Ordinal);
-        Assert.Contains("ref: 173d63218d9142b34075bca87f5c6d933bcbdfb6", Workflow, StringComparison.Ordinal);
-        Assert.Contains("legacy-service-defaults-ref: 173d63218d9142b34075bca87f5c6d933bcbdfb6", publisher,
+        Assert.Contains("ref: abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0", Workflow, StringComparison.Ordinal);
+        Assert.Contains("legacy-service-defaults-ref: abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0", publisher,
             StringComparison.Ordinal);
     }
 
@@ -455,7 +455,7 @@ internal static partial class WorkflowContractValidator
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["repository"] = "MALIEV-Co-Ltd/Legacy.Maliev.ServiceDefaults",
-                ["ref"] = "173d63218d9142b34075bca87f5c6d933bcbdfb6",
+                ["ref"] = "abfd1a32cd6b4e96cd7657eb662d90f0d3dd9de0",
                 ["path"] = ".dependencies/Legacy.Maliev.ServiceDefaults",
                 ["persist-credentials"] = "false",
             });
