@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Globalization;
 using System.Reflection;
 using System.Net;
@@ -25,6 +26,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using OpenTelemetry.Metrics;
 
 namespace Legacy.Maliev.CareerService.Tests.Startup;
 
@@ -143,6 +145,44 @@ public sealed class CareerStartupLoggingTests
         Assert.Contains(libraries, name => name.StartsWith("Legacy.Maliev.ServiceDefaults/", StringComparison.Ordinal));
         Assert.DoesNotContain(libraries, name => name.StartsWith("Maliev.NativeLogging/", StringComparison.Ordinal)
             || name.Contains("NLog", StringComparison.Ordinal) || name.Contains("LoggerService", StringComparison.Ordinal));
+    }
+
+    /// <summary>Checks that Career serves numeric Prometheus samples through its own metrics endpoint.</summary>
+    /// <returns>A task that completes when the scrape contains the recorded counter, gauge and histogram.</returns>
+    [Fact]
+    public async Task JobsMetrics_ReturnsCounterGaugeAndHistogramSamples()
+    {
+        var prefix = $"career_{Guid.NewGuid():N}";
+        using var meter = new Meter(prefix, "1.0.0");
+        using var factory = new CareerFactory();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(meter.Name))));
+        using var client = host.CreateClient();
+
+        meter.CreateCounter<long>($"{prefix}_operations").Add(7);
+        meter.CreateGauge<double>($"{prefix}_fraction").Record(2.75);
+        meter.CreateHistogram<double>($"{prefix}_duration").Record(0.375);
+
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/plain; version=0.0.4");
+        using var response = await client.GetAsync("/Jobs/metrics");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        var lines = body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.NotEmpty(lines);
+        AssertSample($"{prefix}_operations_total", 7);
+        AssertSample($"{prefix}_fraction", 2.75);
+        AssertSample($"{prefix}_duration_count", 1);
+        AssertSample($"{prefix}_duration_sum", 0.375);
+
+        void AssertSample(string name, double expected)
+        {
+            var line = Assert.Single(lines, row => row.StartsWith(name + " ", StringComparison.Ordinal)
+                || row.StartsWith(name + "{", StringComparison.Ordinal));
+            // The exporter can include scope labels before the sample and a timestamp after it.
+            var start = line[name.Length] == '{' ? line.IndexOf('}') + 1 : name.Length;
+            var value = line[start..].TrimStart().Split(' ', 2)[0];
+            Assert.Equal(expected, double.Parse(value, CultureInfo.InvariantCulture));
+        }
     }
 
     /// <summary>Checks that failures after response start preserve status and existing body bytes.</summary>
