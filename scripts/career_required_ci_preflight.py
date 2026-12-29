@@ -18,12 +18,17 @@ def observation(meminfo, environment):
     if not environment['GITHUB_RUN_ID'].isdecimal() or not environment['GITHUB_RUN_ATTEMPT'].isdecimal() or int(environment['GITHUB_RUN_ATTEMPT']) < 1 or not re.fullmatch('[0-9a-f]{40}', environment['GITHUB_SHA']):
         raise ValueError('canonical required-CI run/attempt/source identity required')
     free = int(matches[0])
+    # Both validation jobs are named "validate". Only the compatibility workflow has a 60-minute cap.
+    workflow, _, ref = environment.get('GITHUB_WORKFLOW_REF', '').partition('@')
+    compatibility = (environment['GITHUB_JOB'] == 'validate' and bool(ref)
+                     and workflow == f"{environment['GITHUB_REPOSITORY']}/.github/workflows/career-runtime11.yml")
     return {'checkedUtc': dt.datetime.now(dt.timezone.utc).isoformat(),
             'repository': environment['GITHUB_REPOSITORY'], 'runId': environment['GITHUB_RUN_ID'],
             'attempt': environment['GITHUB_RUN_ATTEMPT'], 'job': environment['GITHUB_JOB'],
             'sourceHead': environment['GITHUB_SHA'], 'freePhysicalKiB': free,
             'requiredPhysicalKiB': PHYSICAL_FLOOR_KIB, 'physicalFloorSatisfied': free >= PHYSICAL_FLOOR_KIB,
-            'jobTimeoutMinutes': 30, 'runnerTeardown': 'standard GitHub-hosted job teardown',
+            'jobTimeoutMinutes': 60 if compatibility else 30,
+            'runnerTeardown': 'standard GitHub-hosted job teardown',
             'nativeResultsProven': False}
 
 
