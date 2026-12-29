@@ -215,6 +215,11 @@ public sealed class CareerStartupLoggingTests
     {
         using var factory = new CareerFactory(useDiagnosticPeer: true, diagnosticPeer: "127.0.0.1");
         using var client = factory.CreateClient();
+        using var liveness = await ObservedRequestAsync(client, "/Jobs/liveness");
+        Assert.Equal(HttpStatusCode.OK, liveness.StatusCode);
+        var instance = AssertHealthInstance(liveness);
+        Assert.Matches("^[a-f0-9]{32}$", instance);
+
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         const string nonce = "0123456789abcdef0123456789abcdef";
         using var request = new HttpRequestMessage(HttpMethod.Get, "/internal/diagnostics/observability?private=" + Sensitive);
@@ -225,6 +230,7 @@ public sealed class CareerStartupLoggingTests
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync(deadline.Token));
         Assert.Equal(nonce, Assert.Single(response.Headers.GetValues("X-Maliev-Diagnostic-Id")));
+        Assert.Equal(instance, Assert.Single(response.Headers.GetValues("X-Maliev-Health-Instance")));
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.Equal("noindex", Assert.Single(response.Headers.GetValues("X-Robots-Tag")));
         Assert.Single(factory.Logs.Lines, line => line.Contains("ObservabilityPipelineProbe", StringComparison.Ordinal));
@@ -262,6 +268,7 @@ public sealed class CareerStartupLoggingTests
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.Equal("noindex", Assert.Single(response.Headers.GetValues("X-Robots-Tag")));
         Assert.False(response.Headers.Contains("X-Maliev-Diagnostic-Id"));
+        Assert.False(response.Headers.Contains("X-Maliev-Health-Instance"));
         Assert.DoesNotContain(factory.Logs.Lines, line => line.Contains("ObservabilityPipelineProbe", StringComparison.Ordinal)
             || line.Contains("UnhandledRequestFailure", StringComparison.Ordinal));
         factory.Career.VerifyNoOtherCalls();
@@ -289,6 +296,7 @@ public sealed class CareerStartupLoggingTests
         Assert.Equal("no-store", second.Headers.CacheControl?.ToString());
         Assert.Equal("noindex", Assert.Single(second.Headers.GetValues("X-Robots-Tag")));
         Assert.False(second.Headers.Contains("X-Maliev-Diagnostic-Id"));
+        Assert.False(second.Headers.Contains("X-Maliev-Health-Instance"));
         Assert.Single(factory.Logs.Lines, line => line.Contains("ObservabilityPipelineProbe", StringComparison.Ordinal));
         factory.Career.VerifyNoOtherCalls();
     }
