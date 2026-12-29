@@ -44,6 +44,38 @@ class RequiredCIControls(unittest.TestCase):
         self.assertEqual(result['jobTimeoutMinutes'],30)
         self.assertFalse(result['nativeResultsProven'])
 
+    def test_compatibility_timeout_tracks_the_hosted_job_on_push_and_pull_request(self):
+        for ref,attempt in [('refs/heads/main','1'),('refs/pull/7/merge','2')]:
+            with self.subTest(ref=ref):
+                env=self.environment()
+                env['GITHUB_WORKFLOW_REF']=f"{env['GITHUB_REPOSITORY']}/.github/workflows/career-runtime11.yml@{ref}"
+                env['GITHUB_RUN_ATTEMPT']=attempt
+                env['GITHUB_ACTIONS']='false'  # The audit step disables the CLI's Actions behavior.
+                result=gate.observation('MemFree: 4194303 kB\n',env)
+                self.assertEqual(result['jobTimeoutMinutes'],60)
+                self.assertEqual(result['attempt'],attempt)
+                self.assertEqual(result['sourceHead'],env['GITHUB_SHA'])
+                self.assertFalse(result['physicalFloorSatisfied'])
+                self.assertFalse(result['nativeResultsProven'])
+
+    def test_timeout_stays_at_30_for_other_workflows_and_jobs(self):
+        root=self.environment()['GITHUB_REPOSITORY']+'/.github/workflows/'
+        for workflow,job in [
+            ('pr-validation.yml@refs/pull/7/merge','validate'),
+            ('ci-main.yml@refs/heads/main','validate'),
+            ('ci-develop.yml@refs/heads/develop','validate'),
+            ('ci-staging.yml@refs/tags/release/v1','validate'),
+            ('_build-and-test.yml@refs/heads/main','validate'),
+            ('other-career-runtime11.yml@refs/heads/main','validate'),
+            ('career-runtime11.yml.backup@refs/heads/main','validate'),
+            ('career-runtime11.yml@','validate'),
+            ('career-runtime11.yml@refs/heads/main','other'),
+        ]:
+            with self.subTest(workflow=workflow,job=job):
+                env=self.environment()
+                env.update(GITHUB_WORKFLOW_REF=root+workflow,GITHUB_JOB=job,CAREER_REQUIRED_RUNTIME_MAJOR='11')
+                self.assertEqual(gate.observation('MemFree: 4194304 kB\n',env)['jobTimeoutMinutes'],30)
+
     def test_cli_returns_nonzero_below_floor_and_records_actual_read(self):
         output=io.StringIO()
         with patch.object(Path,'read_text',return_value='MemFree: 100 kB\n') as read,patch.dict('os.environ',self.environment()),patch('sys.stdout',output):
