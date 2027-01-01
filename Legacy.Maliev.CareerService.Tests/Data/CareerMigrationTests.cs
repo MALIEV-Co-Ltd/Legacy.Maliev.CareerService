@@ -57,7 +57,37 @@ public sealed class CareerMigrationTests
             Assert.Contains(commands.Commands, command => command.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(commands.Commands, command => command.Contains("OFFSET", StringComparison.OrdinalIgnoreCase));
             Assert.Empty(context.ChangeTracker.Entries());
+
+            await AssertTiedDatePagesAsync(context, cancellation);
         });
+    }
+
+    private static async Task AssertTiedDatePagesAsync(CareerDbContext context, CancellationToken cancellation)
+    {
+        var date = new DateTime(2026, 1, 1);
+        await context.Offers.ExecuteUpdateAsync(update => update.SetProperty(
+            offer => offer.CreatedDate, offer => offer.Id % 2 == 0 ? (DateTime?)null : date), cancellation);
+        var repository = new CareerRepository(context);
+        foreach (var sort in new[] { JobSortType.JobCreatedDate_Ascending, JobSortType.JobCreatedDate_Descending })
+        {
+            var ids = new List<int>();
+            for (var index = 1; index <= 6; index++)
+            {
+                var page = await repository.GetPaginatedOffersAsync(sort, "engineer", index, 5, cancellation);
+                Assert.Equal(30, page.TotalItems);
+                Assert.Equal(6, page.TotalPages);
+                Assert.Equal(5, page.Items.Count);
+                ids.AddRange(page.Items.Select(item => item.Id));
+            }
+
+            var allIds = Enumerable.Range(1, 30);
+            Assert.Equal(allIds, ids.Order());
+            var undated = allIds.Where(id => id % 2 == 0);
+            var dated = allIds.Where(id => id % 2 != 0);
+            Assert.Equal(sort == JobSortType.JobCreatedDate_Ascending
+                ? undated.Concat(dated)
+                : dated.Concat(undated), ids);
+        }
     }
 
     /// <summary>Checks detached reads followed by successful explicit updates.</summary>
