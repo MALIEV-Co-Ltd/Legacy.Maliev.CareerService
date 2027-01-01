@@ -26,6 +26,8 @@ public sealed class CareerDocumentationAcceptanceTests(CareerRouteFixture fixtur
         if (!exposed) return;
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("Legacy MALIEV JobOffer Service API", body.RootElement.GetProperty("info").GetProperty("title").GetString());
+        Assert.Equal("Temporary compatibility service preserving the legacy Jobs and jobs/Levels API contracts.",
+            body.RootElement.GetProperty("info").GetProperty("description").GetString());
     }
 
     /// <summary>Checks maintained operations and their actual authorization requirements.</summary>
